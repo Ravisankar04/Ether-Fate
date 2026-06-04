@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ETHER FATE — Crypto Lottery Oracle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --wire: rgba(255,255,255,0.85);
+    --wire-dim: rgba(255,255,255,0.18);
+    --wire-faint: rgba(255,255,255,0.06);
+    --accent: rgba(255,255,255,0.95);
+    --gold: #c8a96e;
+    --gold-dim: rgba(200,169,110,0.4);
+    --bg: #000;
+    --mono: 'Share Tech Mono', monospace;
+    --serif: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--wire);
+    font-family: var(--serif);
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* CUSTOM CURSOR */
+  #cursor {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+  }
+  #cursor-ring {
+    position: fixed;
+    width: 32px;
+    height: 32px;
+    border: 0.5px solid rgba(255,255,255,0.6);
+    border-radius: 50%;
+    top: -16px; left: -16px;
+    pointer-events: none;
+    z-index: 9998;
+    transition: transform 0.12s ease, border-color 0.3s;
+  }
+  #cursor-dot {
+    position: fixed;
+    width: 3px; height: 3px;
+    background: white;
+    border-radius: 50%;
+    top: -1.5px; left: -1.5px;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* CANVAS BACKGROUND */
+  #canvas-bg {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* LAYOUT */
+  #app {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+  }
+
+  /* HERO */
+  .hero {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    padding: 2rem;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.35);
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+    animation: fadeUp 1.2s ease 0.4s both;
+  }
+
+  .hero-title {
+    font-family: var(--serif);
+    font-size: clamp(3.5rem, 10vw, 9rem);
+    font-weight: 300;
+    font-style: italic;
+    letter-spacing: -0.02em;
+    line-height: 0.9;
+    color: white;
+    animation: fadeUp 1.4s ease 0.6s both;
+    position: relative;
+  }
+
+  .hero-title span {
+    display: block;
+    font-style: normal;
+    font-weight: 300;
+    font-size: 0.38em;
+    letter-spacing: 0.25em;
+    color: rgba(255,255,255,0.5);
+    margin-top: 1rem;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+
+  .hero-subtitle {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 0.15em;
+    margin-top: 3rem;
+    animation: fadeUp 1.4s ease 1s both;
+  }
+
+  .hero-scroll {
+    position: absolute;
+    bottom: 2.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    animation: fadeUp 1.2s ease 1.4s both;
+  }
+
+  .hero-scroll span {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+  }
+
+  .scroll-line {
+    width: 0.5px;
+    height: 40px;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.4), transparent);
+    animation: scrollPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes scrollPulse {
+    0%, 100% { opacity: 0.3; transform: scaleY(1); }
+    50% { opacity: 0.9; transform: scaleY(1.1); }
+  }
+
+  /* ORACLE WIRE FACE */
+  #oracle-face {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0.06;
+    pointer-events: none;
+    animation: faceBreath 8s ease-in-out infinite;
+  }
+
+  @keyframes faceBreath {
+    0%, 100% { opacity: 0.06; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 0.10; transform: translate(-50%, -50%) scale(1.02); }
+  }
+
+  /* MAIN SECTIONS */
+  .section {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 6rem 2rem;
+  }
+
+  /* ORACLE SECTION */
+  .oracle-section {
+    border-top: 0.5px solid var(--wire-dim);
+    padding: 5rem 2rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+    margin-bottom: 3rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 0.5px;
+    background: var(--wire-dim);
+  }
+
+  /* LOTTERY CARD */
+  .lottery-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--wire-dim);
+    border: 0.5px solid var(--wire-dim);
+    margin-bottom: 2rem;
+  }
+
+  .lottery-cell {
+    background: #000;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .lottery-cell::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.02), transparent 70%);
+    pointer-events: none;
+  }
+
+  .cell-label {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .cell-value {
+    font-family: var(--serif);
+    font-size: 2.5rem;
+    font-weight: 300;
+    color: white;
+    line-height: 1;
+  }
+
+  .cell-value.gold { color: var(--gold); }
+
+  .cell-value.mono {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+  }
+
+  /* TICKET SELECTOR */
+  .ticket-section {
+    margin: 3rem 0;
+  }
+
+  .ticket-heading {
+    font-family: var(--serif);
+    font-size: 1.8rem;
+    font-weight: 300;
+    font-style: italic;
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 1.5rem;
+  }
+
+  .number-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+    margin-bottom: 2rem;
+  }
+
+  .num-btn {
+    aspect-ratio: 1;
+    background: transparent;
+    border: 0.5px solid rgba(255,255,255,0.15);
+    color: rgba(255,255,255,0.4);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    cursor: none;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .num-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    transform: scale(0);
+    border-radius: 50%;
+    transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+    opacity: 0.06;
+  }
+
+  .num-btn:hover { border-color: rgba(255,255,255,0.5); color: white; }
+  .num-btn:hover::before { transform: scale(2); }
+
+  .num-btn.selected {
+    background: white;
+    color: black;
+    border-color: white;
+  }
+
+  .num-btn.selected::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 0.5px solid rgba(255,255,255,0.3);
+    animation: selectedPulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes selectedPulse {
+    0%, 100% { opacity: 0.3; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.05); }
+  }
+
+  /* ACTION BUTTONS */
+  .btn-row {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 1rem 2.5rem;
+    border: 0.5px solid rgba(255,255,255,0.3);
+    background: transparent;
+    color: rgba(255,255,255,0.7);
+    cursor: none;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::before {
+    content: '';
+    position: absolute;
+    left: -100%;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: white;
+    transition: left 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  .btn span { position: relative; z-index: 1; }
+
+  .btn:hover { color: black; border-color: white; }
+  .btn:hover::before { left: 0; }
+
+  .btn-primary {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .btn-primary::before { background: var(--gold); }
+  .btn-primary:hover { color: black; }
+
+  /* ORACLE RESULT */
+  .oracle-result {
+    margin-top: 3rem;
+    padding: 2rem;
+    border: 0.5px solid var(--wire-dim);
+    position: relative;
+    min-height: 120px;
+    overflow: hidden;
+  }
+
+  .oracle-result::before {
+    content: 'ORACLE';
+    position: absolute;
+    top: 0.75rem; right: 1rem;
+    font-family: var(--mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.4em;
+    color: rgba(255,255,255,0.12);
+  }
+
+  .oracle-numbers {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 1rem 0;
+  }
+
+  .oracle-num {
+    width: 48px; height: 48px;
+    border: 0.5px solid rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.7);
+    position: relative;
+    animation: numReveal 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+  }
+
+  .oracle-num.match {
+    border-color: var(--gold);
+    color: var(--gold);
+    box-shadow: 0 0 20px rgba(200,169,110,0.2);
+  }
+
+  @keyframes numReveal {
+    from { opacity: 0; transform: scale(0.5) rotate(15deg); }
+    to { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+
+  .oracle-message {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.2rem;
+    color: rgba(255,255,255,0.5);
+    text-align: center;
+    padding: 1.5rem;
+  }
+
+  /* WIRE SEPARATOR */
+  .wire-sep {
+    width: 100%;
+    height: 1px;
+    position: relative;
+    margin: 0;
+    overflow: visible;
+  }
+
+  /* PRIZE TABLE */
+  .prize-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1.5rem;
+  }
+
+  .prize-table th {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 0.5px solid var(--wire-dim);
+  }
+
+  .prize-table td {
+    padding: 1rem;
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    font-weight: 300;
+    border-bottom: 0.5px solid var(--wire-faint);
+    color: rgba(255,255,255,0.6);
+    transition: color 0.3s;
+  }
+
+  .prize-table tr:hover td { color: white; }
+
+  .prize-table .prize-amount {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--gold);
+  }
+
+  /* HOW IT WORKS */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--wire-dim);
+    margin-top: 2rem;
+  }
+
+  .step {
+    background: #000;
+    padding: 2.5rem 1.5rem;
+    position: relative;
+  }
+
+  .step-num {
+    font-family: var(--mono);
+    font-size: 3rem;
+    color: rgba(255,255,255,0.05);
+    font-weight: 400;
+    line-height: 1;
+    margin-bottom: 1.5rem;
+  }
+
+  .step-title {
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    font-weight: 300;
+    font-style: italic;
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 0.75rem;
+  }
+
+  .step-body {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    line-height: 1.8;
+    color: rgba(255,255,255,0.28);
+    letter-spacing: 0.05em;
+  }
+
+  /* RECENT DRAWS */
+  .draws-list { margin-top: 1.5rem; }
+
+  .draw-item {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.25rem 0;
+    border-bottom: 0.5px solid var(--wire-faint);
+    animation: drawFadeIn 0.4s ease both;
+  }
+
+  @keyframes drawFadeIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .draw-date {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.2);
+    min-width: 80px;
+    letter-spacing: 0.1em;
+  }
+
+  .draw-balls {
+    display: flex;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .draw-ball {
+    width: 28px; height: 28px;
+    border: 0.5px solid rgba(255,255,255,0.15);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .draw-ball.jackpot {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .draw-prize {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--gold);
+    min-width: 100px;
+    text-align: right;
+  }
+
+  /* FOOTER */
+  footer {
+    border-top: 0.5px solid var(--wire-dim);
+    padding: 4rem 2rem;
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 2rem;
+  }
+
+  .footer-brand {
+    font-family: var(--serif);
+    font-size: 1.4rem;
+    font-style: italic;
+    font-weight: 300;
+    color: rgba(255,255,255,0.4);
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 2rem;
+    list-style: none;
+  }
+
+  .footer-links a {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.2);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.3s;
+    cursor: none;
+  }
+
+  .footer-links a:hover { color: rgba(255,255,255,0.6); }
+
+  .footer-disclaimer {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 0.5rem;
+    color: rgba(255,255,255,0.1);
+    letter-spacing: 0.1em;
+    line-height: 1.8;
+    border-top: 0.5px solid var(--wire-faint);
+    padding-top: 1.5rem;
+    margin-top: 1rem;
+  }
+
+  /* WALLET MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(2px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+  }
+
+  .modal-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    border: 0.5px solid rgba(255,255,255,0.2);
+    background: #000;
+    padding: 3rem;
+    width: min(460px, 90vw);
+    position: relative;
+    transform: translateY(20px);
+    transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  .modal-overlay.active .modal { transform: translateY(0); }
+
+  .modal-close {
+    position: absolute;
+    top: 1rem; right: 1rem;
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.3);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    cursor: none;
+    transition: color 0.2s;
+    line-height: 1;
+  }
+
+  .modal-close:hover { color: white; }
+
+  .modal-title {
+    font-family: var(--serif);
+    font-size: 2rem;
+    font-weight: 300;
+    font-style: italic;
+    margin-bottom: 0.5rem;
+  }
+
+  .modal-sub {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+  }
+
+  .wallet-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  .wallet-opt {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 0.5px solid rgba(255,255,255,0.12);
+    background: transparent;
+    color: rgba(255,255,255,0.6);
+    cursor: none;
+    transition: all 0.3s;
+    text-align: left;
+    width: 100%;
+  }
+
+  .wallet-opt:hover {
+    border-color: rgba(255,255,255,0.4);
+    color: white;
+    background: rgba(255,255,255,0.03);
+  }
+
+  .wallet-icon {
+    width: 32px; height: 32px;
+    border: 0.5px solid rgba(255,255,255,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .wallet-name {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .wallet-desc {
+    font-family: var(--serif);
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.3);
+    margin-top: 0.2rem;
+    font-style: italic;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #111;
+    border: 0.5px solid rgba(255,255,255,0.2);
+    padding: 0.75rem 2rem;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: rgba(255,255,255,0.7);
+    z-index: 200;
+    transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+    pointer-events: none;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* JACKPOT COUNTER */
+  .jackpot-display {
+    text-align: center;
+    padding: 4rem 2rem;
+    position: relative;
+  }
+
+  .jackpot-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.5em;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+  }
+
+  .jackpot-amount {
+    font-family: var(--serif);
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 300;
+    color: var(--gold);
+    line-height: 1;
+    animation: jackpotGlow 3s ease-in-out infinite;
+  }
+
+  @keyframes jackpotGlow {
+    0%, 100% { opacity: 0.85; }
+    50% { opacity: 1; }
+  }
+
+  .jackpot-eth {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: rgba(200,169,110,0.4);
+    letter-spacing: 0.3em;
+    margin-top: 0.5rem;
+  }
+
+  /* COUNTDOWN */
+  .countdown {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin-top: 2rem;
+  }
+
+  .cd-block {
+    text-align: center;
+  }
+
+  .cd-num {
+    font-family: var(--mono);
+    font-size: 2rem;
+    color: white;
+    display: block;
+    min-width: 2.5ch;
+  }
+
+  .cd-label {
+    font-family: var(--mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase;
+    margin-top: 0.3rem;
+  }
+
+  .cd-sep {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    color: rgba(255,255,255,0.15);
+    align-self: flex-start;
+    margin-top: 0.3rem;
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--wire-dim);
+    border: 0.5px solid var(--wire-dim);
+    margin: 2rem 0;
+  }
+
+  .stat-cell {
+    background: #000;
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .stat-n {
+    font-family: var(--mono);
+    font-size: 1.6rem;
+    color: white;
+    display: block;
+  }
+
+  .stat-l {
+    font-family: var(--mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.25em;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase;
+    margin-top: 0.3rem;
+    display: block;
+  }
+
+  /* CONNECTING ANIMATION */
+  .connecting {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .connecting span {
+    width: 3px; height: 3px;
+    background: white;
+    border-radius: 50%;
+    animation: connectDot 1.2s ease-in-out infinite;
+  }
+
+  .connecting span:nth-child(2) { animation-delay: 0.2s; }
+  .connecting span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes connectDot {
+    0%, 100% { opacity: 0.15; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.5); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* WIRE THREAD EFFECT */
+  .thread-container {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* TICKET INPUT */
+  .ticket-amount {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .ticket-input {
+    background: transparent;
+    border: 0.5px solid rgba(255,255,255,0.2);
+    color: white;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    padding: 0.75rem 1rem;
+    width: 120px;
+    outline: none;
+    transition: border-color 0.3s;
+    cursor: none;
+  }
+
+  .ticket-input:focus { border-color: rgba(255,255,255,0.6); }
+
+  .ticket-eth {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.15em;
+  }
+
+  /* ORACLE PULSE */
+  .oracle-eye {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 2rem;
+  }
+
+  .oracle-eye svg {
+    animation: eyePulse 4s ease-in-out infinite;
+  }
+
+  @keyframes eyePulse {
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.05); opacity: 1; }
+  }
+
+  /* SELECTED COUNT */
+  .selected-info {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 0.15em;
+    margin-top: 0.75rem;
+  }
+
+  .selected-info strong {
+    color: white;
+    font-weight: 400;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 640px) {
+    .lottery-grid { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .number-grid { grid-template-columns: repeat(7, 1fr); }
+    footer { flex-direction: column; }
+  }
+
+  /* LOADING OVERLAY */
+  #loading {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.5rem;
+    transition: opacity 0.8s ease;
+  }
+
+  #loading.fade { opacity: 0; pointer-events: none; }
+
+  .load-logo {
+    font-family: var(--serif);
+    font-size: 2rem;
+    font-style: italic;
+    font-weight: 300;
+    color: rgba(255,255,255,0.6);
+  }
+
+  .load-bar {
+    width: 120px;
+    height: 0.5px;
+    background: rgba(255,255,255,0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .load-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%;
+    height: 100%;
+    background: white;
+    animation: loadBar 1.5s ease both;
+  }
+
+  @keyframes loadBar {
+    from { left: -100%; }
+    to { left: 0%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="load-logo">Ether Fate</div>
+  <div class="load-bar"></div>
+</div>
+
+<!-- CURSOR -->
+<div id="cursor-ring"></div>
+<div id="cursor-dot"></div>
+
+<!-- BACKGROUND CANVAS -->
+<canvas id="canvas-bg"></canvas>
+
+<!-- WALLET MODAL -->
+<div class="modal-overlay" id="walletModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title">Connect Oracle</div>
+    <div class="modal-sub">Choose your gateway to the ether</div>
+    <div class="wallet-options">
+      <button class="wallet-opt" onclick="connectWallet('MetaMask')">
+        <div class="wallet-icon">🦊</div>
+        <div>
+          <div class="wallet-name">MetaMask</div>
+          <div class="wallet-desc">The most trusted Ethereum wallet</div>
+        </div>
+      </button>
+      <button class="wallet-opt" onclick="connectWallet('WalletConnect')">
+        <div class="wallet-icon">🔗</div>
+        <div>
+          <div class="wallet-name">WalletConnect</div>
+          <div class="wallet-desc">Connect via QR code or deep link</div>
+        </div>
+      </button>
+      <button class="wallet-opt" onclick="connectWallet('Coinbase')">
+        <div class="wallet-icon">◎</div>
+        <div>
+          <div class="wallet-name">Coinbase Wallet</div>
+          <div class="wallet-desc">Self-custody meets simplicity</div>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MAIN APP -->
+<div id="app">
+
+  <!-- HERO -->
+  <section class="hero">
+    <!-- Wire face bg SVG -->
+    <svg id="oracle-face" width="600" height="700" viewBox="0 0 600 700" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Simplified wire face made from paths -->
+      <g stroke="white" stroke-width="0.8" fill="none">
+        <path d="M280,80 Q260,120 255,160 Q250,200 258,230 Q248,250 252,280 Q245,310 260,340 Q250,370 270,400 Q265,430 280,460 Q290,490 295,520"/>
+        <path d="M320,85 Q340,125 345,165 Q350,200 342,228 Q352,248 348,278 Q355,308 340,338 Q350,368 330,398 Q335,428 320,458 Q310,488 305,518"/>
+        <path d="M255,160 Q270,145 300,140 Q330,145 345,160"/>
+        <path d="M248,200 Q275,195 300,193 Q325,195 352,200"/>
+        <path d="M258,230 Q280,222 300,220 Q320,222 342,228"/>
+        <path d="M252,260 Q275,255 300,253 Q325,255 348,260"/>
+        <path d="M260,290 Q280,285 300,283 Q320,285 340,290"/>
+        <path d="M265,320 Q282,316 300,314 Q318,316 335,320"/>
+        <path d="M270,350 Q284,347 300,345 Q316,347 330,350"/>
+        <path d="M268,380 Q283,377 300,375 Q317,377 332,380"/>
+        <!-- Eye left -->
+        <ellipse cx="272" cy="225" rx="18" ry="10" stroke-width="1.2"/>
+        <ellipse cx="272" cy="225" rx="8" ry="5"/>
+        <!-- Eye right -->
+        <ellipse cx="328" cy="225" rx="18" ry="10" stroke-width="1.2"/>
+        <ellipse cx="328" cy="225" rx="8" ry="5"/>
+        <!-- Nose -->
+        <path d="M295,240 Q290,260 285,270 Q293,278 300,278 Q307,278 315,270 Q310,260 305,240"/>
+        <!-- Mouth -->
+        <path d="M278,305 Q290,315 300,316 Q310,315 322,305"/>
+        <!-- Hair lines -->
+        <path d="M260,100 Q240,60 220,30 Q210,10 190,5"/>
+        <path d="M270,92 Q255,50 245,20"/>
+        <path d="M285,85 Q280,45 275,15"/>
+        <path d="M300,82 Q300,45 302,12"/>
+        <path d="M315,85 Q322,45 328,15"/>
+        <path d="M330,90 Q345,52 358,22"/>
+        <path d="M342,98 Q362,62 378,35 Q392,15 410,8"/>
+        <!-- Neck -->
+        <path d="M280,460 Q275,490 272,520 Q270,545 268,570"/>
+        <path d="M320,460 Q325,490 328,520 Q330,545 332,570"/>
+        <!-- Shoulders -->
+        <path d="M268,570 Q230,580 200,600 Q170,618 150,640"/>
+        <path d="M332,570 Q370,582 400,602 Q430,620 450,642"/>
+        <!-- Trailing threads -->
+        <path d="M190,5 Q170,15 155,35"/>
+        <path d="M410,8 Q430,18 445,38"/>
+        <path d="M248,278 Q228,280 210,290 Q195,298 185,312"/>
+        <path d="M352,278 Q372,282 390,292 Q405,300 415,314"/>
+      </g>
+    </svg>
+
+    <div class="hero-eyebrow">Ethereum Provably Fair Lottery — Chainlink VRF Oracle</div>
+    <h1 class="hero-title">
+      Ether Fate
+      <span>Decentralized · Oracle Verified · Eternal</span>
+    </h1>
+    <div class="hero-subtitle">0x4F3a...91b2 &nbsp;·&nbsp; Mainnet &nbsp;·&nbsp; Block #19,847,221</div>
+
+    <div class="hero-scroll">
+      <div class="scroll-line"></div>
+      <span>Descend</span>
+    </div>
+  </section>
+
+  <!-- JACKPOT DISPLAY -->
+  <div style="border-top: 0.5px solid rgba(255,255,255,0.08);">
+    <div class="jackpot-display">
+      <div class="jackpot-label">Current Jackpot</div>
+      <div class="jackpot-amount" id="jackpotAmount">847.33</div>
+      <div class="jackpot-eth">ETH &nbsp;≈&nbsp; $2,847,221 USD</div>
+
+      <div class="countdown">
+        <div class="cd-block">
+          <span class="cd-num" id="cd-h">11</span>
+          <div class="cd-label">Hours</div>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-block">
+          <span class="cd-num" id="cd-m">34</span>
+          <div class="cd-label">Minutes</div>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-block">
+          <span class="cd-num" id="cd-s">07</span>
+          <div class="cd-label">Seconds</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div style="max-width:900px;margin:0 auto;padding:0 2rem;">
+    <div class="stats-row">
+      <div class="stat-cell">
+        <span class="stat-n" id="stat-tickets">12,847</span>
+        <span class="stat-l">Tickets Sold</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-n">0.01</span>
+        <span class="stat-l">ETH per Ticket</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-n">6</span>
+        <span class="stat-l">Numbers to Pick</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-n">1:49M</span>
+        <span class="stat-l">Jackpot Odds</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAY SECTION -->
+  <section class="oracle-section">
+    <div class="section-label">02 — Enter the Draw</div>
+
+    <div class="ticket-heading">Choose Six Numbers</div>
+    <p style="font-family:var(--mono);font-size:0.6rem;color:rgba(255,255,255,0.25);letter-spacing:0.1em;margin-bottom:1.5rem;">Select 6 numbers between 1–60. The oracle draws weekly, verified by Chainlink VRF.</p>
+
+    <div class="number-grid" id="numGrid"></div>
+    <div class="selected-info" id="selectedInfo">Selected: <strong>0 / 6</strong></div>
+
+    <div class="ticket-amount">
+      <div style="font-family:var(--mono);font-size:0.6rem;color:rgba(255,255,255,0.3);letter-spacing:0.2em;">TICKETS</div>
+      <input class="ticket-input" type="number" id="ticketCount" value="1" min="1" max="100">
+      <div class="ticket-eth" id="ticketCost">0.01 ETH</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openModal()"><span>Connect &amp; Buy Tickets</span></button>
+      <button class="btn" onclick="quickPick()"><span>Quick Pick Oracle</span></button>
+      <button class="btn" onclick="clearNums()"><span>Clear</span></button>
+    </div>
+  </section>
+
+  <!-- ORACLE RESULT SECTION -->
+  <section class="oracle-section">
+    <div class="section-label">03 — Oracle Result Simulator</div>
+
+    <div class="oracle-eye">
+      <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="40" cy="40" rx="36" ry="20" stroke="rgba(255,255,255,0.3)" stroke-width="0.5"/>
+        <circle cx="40" cy="40" r="12" stroke="rgba(255,255,255,0.5)" stroke-width="0.5"/>
+        <circle cx="40" cy="40" r="5" fill="rgba(255,255,255,0.6)"/>
+        <circle cx="40" cy="40" r="2" fill="white"/>
+        <line x1="4" y1="40" x2="24" y2="40" stroke="rgba(255,255,255,0.2)" stroke-width="0.5"/>
+        <line x1="56" y1="40" x2="76" y2="40" stroke="rgba(255,255,255,0.2)" stroke-width="0.5"/>
+      </svg>
+    </div>
+
+    <p style="font-family:var(--mono);font-size:0.6rem;color:rgba(255,255,255,0.25);letter-spacing:0.1em;margin-bottom:2rem;text-align:center;">Simulate a Chainlink VRF draw against your selected numbers</p>
+
+    <div class="oracle-result" id="oracleResult">
+      <div class="oracle-message">Select 6 numbers, then invoke the oracle.</div>
+    </div>
+
+    <div class="btn-row" style="justify-content:center;">
+      <button class="btn btn-primary" onclick="simulateDraw()"><span>Invoke Oracle Draw</span></button>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="oracle-section">
+    <div class="section-label">04 — The Mechanism</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-title">Select &amp; Stake</div>
+        <div class="step-body">Choose 6 numbers from 1–60. Each ticket costs 0.01 ETH. Funds are held in a non-custodial smart contract on Ethereum mainnet.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-title">Oracle Draws</div>
+        <div class="step-body">Every 7 days, Chainlink VRF provides cryptographically verifiable randomness. No human, including the contract deployer, can influence the result.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-title">Claim on Chain</div>
+        <div class="step-body">Prizes are released automatically via the smart contract. Match 3+ numbers to win. Jackpot requires all 6. Funds are claimable immediately after draw verification.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIZE TABLE -->
+  <section class="oracle-section">
+    <div class="section-label">05 — Prize Structure</div>
+    <table class="prize-table">
+      <thead>
+        <tr>
+          <th>Match</th>
+          <th>Tier</th>
+          <th>Allocation</th>
+          <th class="prize-amount">Prize</th>
+        </tr>
+      </thead>
+      <tbody id="prizeBody"></tbody>
+    </table>
+  </section>
+
+  <!-- RECENT DRAWS -->
+  <section class="oracle-section">
+    <div class="section-label">06 — Recent Oracle Draws</div>
+    <div class="draws-list" id="drawsList"></div>
+  </section>
+
+  <!-- SMART CONTRACT INFO -->
+  <section class="oracle-section">
+    <div class="section-label">07 — On-Chain Transparency</div>
+    <div class="lottery-grid">
+      <div class="lottery-cell">
+        <div class="cell-label">Contract Address</div>
+        <div class="cell-value mono">0x4F3a...91b2</div>
+      </div>
+      <div class="lottery-cell">
+        <div class="cell-label">VRF Coordinator</div>
+        <div class="cell-value mono">0x271d...3c8a</div>
+      </div>
+      <div class="lottery-cell">
+        <div class="cell-label">Total Drawn</div>
+        <div class="cell-value gold">284 <span style="font-size:1rem;color:rgba(200,169,110,0.5)">rounds</span></div>
+      </div>
+      <div class="lottery-cell">
+        <div class="cell-label">Total Paid Out</div>
+        <div class="cell-value gold">4,219 <span style="font-size:1rem;color:rgba(200,169,110,0.5)">ETH</span></div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:2rem;">
+      <button class="btn" onclick="showToast('Opening Etherscan...')"><span>View on Etherscan ↗</span></button>
+      <button class="btn" onclick="showToast('Opening GitHub repository...')"><span>View Source Code ↗</span></button>
+      <button class="btn" onclick="showToast('Opening audit report...')"><span>Audit Report ↗</span></button>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-brand">Ether Fate</div>
+    <ul class="footer-links">
+      <li><a href="#" onclick="return false">Docs</a></li>
+      <li><a href="#" onclick="return false">GitHub</a></li>
+      <li><a href="#" onclick="return false">Discord</a></li>
+      <li><a href="#" onclick="return false">Audit</a></li>
+      <li><a href="#" onclick="return false">Terms</a></li>
+    </ul>
+    <div class="footer-disclaimer">
+      ETHER FATE IS A PROVABLY FAIR DECENTRALIZED LOTTERY PROTOCOL OPERATING ON ETHEREUM MAINNET. ALL TRANSACTIONS ARE IRREVERSIBLE. THIS IS A DEMONSTRATION PROJECT — NOT A LIVE CONTRACT. LOTTERY PARTICIPATION MAY BE RESTRICTED IN CERTAIN JURISDICTIONS. ALWAYS VERIFY CONTRACT ADDRESSES BEFORE INTERACTING. PAST DRAW RESULTS DO NOT PREDICT FUTURE OUTCOMES. ONLY STAKE WHAT YOU CAN AFFORD TO LOSE.
+    </div>
+  </footer>
+
+</div>
+
+<script>
+// ===== CURSOR =====
+const ring = document.getElementById('cursor-ring');
+const dot = document.getElementById('cursor-dot');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  dot.style.left = mx + 'px';
+  dot.style.top = my + 'px';
+});
+
+function animCursor() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px';
+  ring.style.top = ry + 'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+
+// ===== CANVAS THREAD SYSTEM =====
+const canvas = document.getElementById('canvas-bg');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const THREAD_COUNT = 60;
+const threads = [];
+
+class Thread {
+  constructor() { this.reset(true); }
+
+  reset(init = false) {
+    this.x = Math.random() * canvas.width;
+    this.y = init ? Math.random() * canvas.height : -20;
+    this.vx = (Math.random() - 0.5) * 0.4;
+    this.vy = Math.random() * 0.3 + 0.1;
+    this.len = Math.random() * 120 + 40;
+    this.alpha = Math.random() * 0.12 + 0.02;
+    this.thickness = Math.random() * 0.6 + 0.2;
+    this.segments = [];
+    this.maxSegs = Math.floor(this.len / 3);
+    this.wave = Math.random() * Math.PI * 2;
+    this.waveAmp = Math.random() * 1.5;
+    this.waveFreq = Math.random() * 0.02 + 0.005;
+  }
+
+  update() {
+    this.wave += this.waveFreq;
+    this.x += this.vx + Math.sin(this.wave) * this.waveAmp * 0.1;
+    this.y += this.vy;
+
+    this.segments.unshift({ x: this.x, y: this.y });
+    if (this.segments.length > this.maxSegs) this.segments.pop();
+
+    if (this.y > canvas.height + 50) this.reset();
+  }
+
+  draw() {
+    if (this.segments.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(this.segments[0].x, this.segments[0].y);
+
+    for (let i = 1; i < this.segments.length; i++) {
+      const t = 1 - i / this.segments.length;
+      ctx.globalAlpha = this.alpha * t;
+      ctx.lineTo(this.segments[i].x, this.segments[i].y);
+    }
+
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = this.thickness;
+    ctx.globalAlpha = this.alpha;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Mouse-attracted threads
+const mouseThreads = [];
+class MouseThread {
+  constructor() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.history = [];
+    this.speed = Math.random() * 1 + 0.3;
+    this.alpha = Math.random() * 0.08 + 0.02;
+  }
+
+  update() {
+    const targetX = mx + (Math.random() - 0.5) * 80;
+    const targetY = my + (Math.random() - 0.5) * 80;
+    this.x += (targetX - this.x) * this.speed * 0.01;
+    this.y += (targetY - this.y) * this.speed * 0.01;
+    this.history.unshift({ x: this.x, y: this.y });
+    if (this.history.length > 30) this.history.pop();
+  }
+
+  draw() {
+    if (this.history.length < 2) return;
+    for (let i = 1; i < this.history.length; i++) {
+      const t = 1 - i / this.history.length;
+      ctx.beginPath();
+      ctx.moveTo(this.history[i-1].x, this.history[i-1].y);
+      ctx.lineTo(this.history[i].x, this.history[i].y);
+      ctx.strokeStyle = 'white';
+      ctx.globalAlpha = this.alpha * t;
+      ctx.lineWidth = 0.4;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+for (let i = 0; i < THREAD_COUNT; i++) threads.push(new Thread());
+for (let i = 0; i < 15; i++) mouseThreads.push(new MouseThread());
+
+// Nodes — particle web
+const NODES = 40;
+const nodes = Array.from({ length: NODES }, () => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  vx: (Math.random() - 0.5) * 0.15,
+  vy: (Math.random() - 0.5) * 0.15,
+}));
+
+function updateNodes() {
+  nodes.forEach(n => {
+    n.x += n.vx; n.y += n.vy;
+    if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
+    if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
+  });
+}
+
+function drawNodeWeb() {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[i].x - nodes[j].x;
+      const dy = nodes[i].y - nodes[j].y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 160) {
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x, nodes[i].y);
+        ctx.lineTo(nodes[j].x, nodes[j].y);
+        ctx.strokeStyle = 'white';
+        ctx.globalAlpha = (1 - dist/160) * 0.04;
+        ctx.lineWidth = 0.3;
+        ctx.stroke();
+      }
+    }
+    // node dot
+    ctx.beginPath();
+    ctx.arc(nodes[i].x, nodes[i].y, 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'white';
+    ctx.globalAlpha = 0.08;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function animCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw node web
+  updateNodes();
+  drawNodeWeb();
+
+  // Draw falling threads
+  threads.forEach(t => { t.update(); t.draw(); });
+
+  // Draw mouse threads
+  mouseThreads.forEach(t => { t.update(); t.draw(); });
+
+  requestAnimationFrame(animCanvas);
+}
+animCanvas();
+
+// ===== NUMBER GRID =====
+const selectedNums = new Set();
+const MAX_SELECT = 6;
+const grid = document.getElementById('numGrid');
+
+for (let i = 1; i <= 60; i++) {
+  const btn = document.createElement('button');
+  btn.className = 'num-btn';
+  btn.textContent = String(i).padStart(2, '0');
+  btn.dataset.n = i;
+  btn.addEventListener('click', () => toggleNum(i, btn));
+  grid.appendChild(btn);
+}
+
+function toggleNum(n, btn) {
+  if (selectedNums.has(n)) {
+    selectedNums.delete(n);
+    btn.classList.remove('selected');
+  } else if (selectedNums.size < MAX_SELECT) {
+    selectedNums.add(n);
+    btn.classList.add('selected');
+  } else {
+    showToast('Maximum 6 numbers selected');
+  }
+  updateSelectedInfo();
+  updateTicketCost();
+}
+
+function updateSelectedInfo() {
+  const info = document.getElementById('selectedInfo');
+  const count = selectedNums.size;
+  info.innerHTML = `Selected: <strong>${count} / 6</strong>${count === 6 ? ' — Ready to play' : ''}`;
+}
+
+function updateTicketCost() {
+  const count = parseInt(document.getElementById('ticketCount').value) || 1;
+  document.getElementById('ticketCost').textContent = (count * 0.01).toFixed(2) + ' ETH';
+}
+
+document.getElementById('ticketCount').addEventListener('input', updateTicketCost);
+
+function quickPick() {
+  clearNums();
+  const all = Array.from({ length: 60 }, (_, i) => i + 1);
+  const picks = [];
+  while (picks.length < 6) {
+    const idx = Math.floor(Math.random() * all.length);
+    picks.push(all.splice(idx, 1)[0]);
+  }
+  picks.forEach(n => {
+    selectedNums.add(n);
+    const btn = grid.querySelector(`[data-n="${n}"]`);
+    if (btn) btn.classList.add('selected');
+  });
+  updateSelectedInfo();
+  showToast('Oracle quick-picked 6 numbers');
+}
+
+function clearNums() {
+  selectedNums.clear();
+  grid.querySelectorAll('.num-btn').forEach(b => b.classList.remove('selected'));
+  updateSelectedInfo();
+  document.getElementById('oracleResult').innerHTML = '<div class="oracle-message">Select 6 numbers, then invoke the oracle.</div>';
+}
+
+// ===== ORACLE DRAW =====
+function simulateDraw() {
+  if (selectedNums.size < 6) {
+    showToast('Select 6 numbers first');
+    return;
+  }
+
+  const result = document.getElementById('oracleResult');
+  result.innerHTML = `<div class="oracle-message"><span class="connecting"><span></span><span></span><span></span></span> &nbsp;Querying Chainlink VRF Oracle...</div>`;
+
+  setTimeout(() => {
+    // Generate 6 oracle numbers
+    const all = Array.from({ length: 60 }, (_, i) => i + 1);
+    const drawn = [];
+    while (drawn.length < 6) {
+      const idx = Math.floor(Math.random() * all.length);
+      drawn.push(all.splice(idx, 1)[0]);
+    }
+    drawn.sort((a, b) => a - b);
+
+    const userNums = Array.from(selectedNums).sort((a, b) => a - b);
+    const matches = drawn.filter(n => selectedNums.has(n));
+
+    let msg = '';
+    if (matches.length === 6) msg = 'JACKPOT — All 6 matched. The oracle has chosen you.';
+    else if (matches.length === 5) msg = 'Tier 2 — 5 matched. A significant fortune awaits.';
+    else if (matches.length === 4) msg = 'Tier 3 — 4 matched. The oracle favors you.';
+    else if (matches.length === 3) msg = 'Tier 4 — 3 matched. A minor blessing.';
+    else msg = 'No prize this round. The oracle speaks in cycles.';
+
+    result.innerHTML = `
+      <div style="margin-bottom:1rem;">
+        <div class="cell-label" style="margin-bottom:0.5rem;">Oracle Draw</div>
+        <div class="oracle-numbers">
+          ${drawn.map((n, i) => `
+            <div class="oracle-num ${selectedNums.has(n) ? 'match' : ''}" style="animation-delay:${i * 0.1}s">
+              ${String(n).padStart(2,'0')}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:0.5px solid rgba(255,255,255,0.08);">
+        <div class="cell-label" style="margin-bottom:0.5rem;">Your Numbers</div>
+        <div class="oracle-numbers">
+          ${userNums.map(n => `
+            <div class="oracle-num ${drawn.includes(n) ? 'match' : ''}" style="border-color:rgba(255,255,255,0.1)">
+              ${String(n).padStart(2,'0')}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:2rem;padding-top:1.5rem;border-top:0.5px solid rgba(255,255,255,0.06);">
+        <div style="font-family:var(--mono);font-size:0.55rem;color:rgba(255,255,255,0.2);letter-spacing:0.2em;margin-bottom:0.5rem;">ORACLE VERDICT</div>
+        <div style="font-family:var(--serif);font-style:italic;font-size:1.4rem;color:${matches.length >= 3 ? 'var(--gold)' : 'rgba(255,255,255,0.5)'}">
+          ${msg}
+        </div>
+        <div style="font-family:var(--mono);font-size:0.55rem;color:rgba(255,255,255,0.15);letter-spacing:0.15em;margin-top:1rem;">
+          CHAINLINK VRF REQUEST · TXN: 0x${Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('')}
+        </div>
+      </div>
+    `;
+  }, 1800);
+}
+
+// ===== PRIZE TABLE =====
+const prizes = [
+  { match: '6 of 6', tier: 'Jackpot', alloc: '50%', prize: '423.66 ETH' },
+  { match: '5 of 6', tier: 'Tier 2', alloc: '10%', prize: '84.73 ETH' },
+  { match: '4 of 6', tier: 'Tier 3', alloc: '8%', prize: '8.47 ETH' },
+  { match: '3 of 6', tier: 'Tier 4', alloc: '5%', prize: '0.42 ETH' },
+  { match: '2 of 6', tier: 'Tier 5', alloc: '2%', prize: '0.08 ETH' },
+];
+
+const prizeBody = document.getElementById('prizeBody');
+prizes.forEach(p => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${p.match}</td>
+    <td>${p.tier}</td>
+    <td>${p.alloc}</td>
+    <td class="prize-amount">${p.prize}</td>
+  `;
+  prizeBody.appendChild(tr);
+});
+
+// ===== RECENT DRAWS =====
+const drawsList = document.getElementById('drawsList');
+const recentDraws = [
+  { date: '2026·06·01', balls: [7,14,23,38,44,59], prize: '412.88 ETH', jackpot: true },
+  { date: '2026·05·25', balls: [3,9,19,27,41,55], prize: '—', jackpot: false },
+  { date: '2026·05·18', balls: [11,22,31,40,48,56], prize: '388.12 ETH', jackpot: true },
+  { date: '2026·05·11', balls: [4,18,25,33,47,58], prize: '—', jackpot: false },
+  { date: '2026·05·04', balls: [6,15,28,36,43,52], prize: '371.05 ETH', jackpot: true },
+];
+
+recentDraws.forEach((d, i) => {
+  const div = document.createElement('div');
+  div.className = 'draw-item';
+  div.style.animationDelay = i * 0.07 + 's';
+  div.innerHTML = `
+    <div class="draw-date">${d.date}</div>
+    <div class="draw-balls">
+      ${d.balls.map(b => `<div class="draw-ball ${d.jackpot ? 'jackpot' : ''}">${String(b).padStart(2,'0')}</div>`).join('')}
+    </div>
+    <div class="draw-prize">${d.jackpot ? d.prize : 'No jackpot'}</div>
+  `;
+  drawsList.appendChild(div);
+});
+
+// ===== MODAL =====
+function openModal() {
+  document.getElementById('walletModal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('walletModal').classList.remove('active');
+}
+
+document.getElementById('walletModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('walletModal')) closeModal();
+});
+
+function connectWallet(name) {
+  closeModal();
+  showToast(`Connecting to ${name}...`);
+  setTimeout(() => showToast(`${name} connected: 0x8f2a...4e91`), 1500);
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ===== COUNTDOWN =====
+let countdownSecs = 11 * 3600 + 34 * 60 + 7;
+
+function updateCountdown() {
+  countdownSecs = Math.max(0, countdownSecs - 1);
+  const h = Math.floor(countdownSecs / 3600);
+  const m = Math.floor((countdownSecs % 3600) / 60);
+  const s = countdownSecs % 60;
+  document.getElementById('cd-h').textContent = String(h).padStart(2, '0');
+  document.getElementById('cd-m').textContent = String(m).padStart(2, '0');
+  document.getElementById('cd-s').textContent = String(s).padStart(2, '0');
+}
+
+setInterval(updateCountdown, 1000);
+
+// ===== JACKPOT TICKER =====
+let jackpot = 847.33;
+function tickJackpot() {
+  jackpot += Math.random() * 0.02;
+  document.getElementById('jackpotAmount').textContent = jackpot.toFixed(2);
+}
+setInterval(tickJackpot, 3000);
+
+// ===== TICKET COUNTER =====
+let ticketCount = 12847;
+function tickTickets() {
+  ticketCount += Math.floor(Math.random() * 3);
+  document.getElementById('stat-tickets').textContent = ticketCount.toLocaleString();
+}
+setInterval(tickTickets, 4000);
+
+// ===== LOADING =====
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('fade');
+    setTimeout(() => document.getElementById('loading').remove(), 900);
+  }, 1600);
+});
+</script>
+</body>
+</html>
